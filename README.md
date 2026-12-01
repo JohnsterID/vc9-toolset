@@ -86,8 +86,9 @@ Outside GitHub Actions, `fetch-vc9.sh <dir>` downloads and verifies the same set
 ## Requirements
 
 - Windows 10/11
-- Visual Studio 2010 or later (any edition, including Build Tools); CI builds with VS 2022 and VS 2026 (MSBuild 17
-  and 18), earlier versions are untested
+- For the v90 MSBuild toolset only: Visual Studio 2010 or later (any edition, including Build Tools); CI builds with
+  VS 2022 and VS 2026 (MSBuild 17 and 18), earlier versions are untested. Without Visual Studio, `install-vc9.ps1`
+  still installs the VC9 compiler, libraries and SDK 7.0 (enough for clang builds) and skips the toolset files
 - PowerShell 5.1+
 - `curl.exe` (part of Windows 10 1803 and later)
 - [7-Zip](https://www.7-zip.org/) in PATH (required on headless/Server; desktop falls back to Mount-DiskImage)
