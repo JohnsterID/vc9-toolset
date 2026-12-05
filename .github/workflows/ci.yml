@@ -1184,6 +1184,25 @@ jobs:
             ./test/check-pe-imports.sh "$exe" +MSVCR90.dll +MSVCP90.dll -MSVCR90D.dll
           done
 
+      # The documented clang flags (-U_MSC_VER -D_MSC_VER=1500, no -fms-compatibility-version) make
+      # clang emit _Init_thread_* calls for static locals; -fms-compatibility-version=15.00 above does not
+      - name: 'clang++ documented flags: run magic_statics.exe with the stubs'
+        shell: cmd
+        run: |
+          set "VCDir=%ProgramFiles(x86)%\Microsoft Visual Studio 9.0\VC"
+          set "SDKDir=%ProgramFiles(x86)%\Microsoft SDKs\Windows\v7.0\"
+          for %%s in (c++11 c++14 c++17 c++20 c++23) do (
+            clang++ --target=i686-pc-windows-msvc -std=%%s -fexceptions -fcxx-exceptions -fms-compatibility -fms-extensions -fdelayed-template-parsing -Wno-delayed-template-parsing-in-cxx20 -include compat\vc9_compat.h -U_MSC_VER -D_MSC_VER=1500 -nostdlibinc -idirafter "%VCDir%\include" -idirafter "%SDKDir%Include" -c test\magic_statics.cpp -o ms_%%s.obj
+            if errorlevel 1 exit /b 1
+            llvm-nm ms_%%s.obj | findstr /C:"U __Init_thread_header" >NUL
+            if errorlevel 1 ( echo ms_%%s.obj does not call _Init_thread_header, so the test would not cover the stubs & exit /b 1 )
+            lld-link /OUT:ms_%%s.exe /MACHINE:x86 /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup /LIBPATH:"%VCDir%\lib" /LIBPATH:"%SDKDir%Lib" ms_%%s.obj vc9_stubs.obj msvcrt.lib msvcprt.lib kernel32.lib /NODEFAULTLIB:libcmt.lib
+            if errorlevel 1 exit /b 1
+            ms_%%s.exe
+            if errorlevel 1 exit /b 1
+          )
+          echo --- magic statics PASSED ---
+
       # ── C++23 standard probe (clang-cl, x86) ───────────────────────
       # Use -std=c++23 (GCC-style) because clang-cl doesn't recognise
       # /std:c++23 (only c++14/17/20/latest).  Explicit

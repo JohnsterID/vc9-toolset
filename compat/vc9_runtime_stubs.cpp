@@ -21,27 +21,30 @@ void exit(int status);
 void __std_terminate() { exit(1); }
 
 /* Thread-safe static-local initialization (VC14+ CRT, aka "magic statics").
-   clang emits calls to these even when targeting _MSC_VER=1500.
-   Stubs here are single-threaded; safe for DLLs loaded by the game engine
-   on its main thread.  For real multi-threaded use, replace with atomics.
+   clang emits calls to these unless -fms-compatibility-version is below 19
+   (-U_MSC_VER -D_MSC_VER=1500 changes only the macro).  The stubs are
+   single-threaded, like VC9's own static locals; for real multi-threaded
+   use, replace them with atomics.
 
-   Protocol (MSVC ABI):
-     guard starts at 0 (BSS).  Compiler emits:
-       if (guard > _Init_thread_epoch) goto done;   // fast path
-       _Init_thread_header(&guard);
-       if (guard == -1) { <init>; _Init_thread_footer(&guard); }
-     header: set guard = -1 ("this thread initialises")
-     footer: set guard > epoch  ("done, skip next time")
-     abort:  reset guard = 0    ("retry on next call")
+   Code clang emits (MSVC ABI), with the guard at 0 in BSS:
+       if (guard > _Init_thread_epoch) {            // not initialised yet
+           _Init_thread_header(&guard);
+           if (guard == -1) { <init>; _Init_thread_footer(&guard); }
+       }
+   The VC14 CRT starts every thread's epoch at INT_MIN and gives a finished
+   guard a value that is not above it, so later calls skip the block.  An
+   epoch of 0 would skip the initializer on the first call and leave the
+   object zeroed.
 
    _Init_thread_epoch MUST be __declspec(thread) because the compiler
    accesses it via TLS (fs:__tls_array + __tls_index + @SECREL32).
    A plain int in .bss would cause the @SECREL32 relocation to read
    from the wrong offset inside the TLS block at runtime.             */
-__declspec(thread) int _Init_thread_epoch = 0;
-void _Init_thread_header(int* p) { if (p) *p = -1; }
-void _Init_thread_footer(int* p) { if (p) *p = 1; }
-void _Init_thread_abort(int* p)  { if (p) *p = 0; }
+#define VC9_INIT_EPOCH_START (-2147483647 - 1)
+__declspec(thread) int _Init_thread_epoch = VC9_INIT_EPOCH_START;
+void _Init_thread_header(int* p) { if (*p == 0) *p = -1; }
+void _Init_thread_footer(int* p) { *p = VC9_INIT_EPOCH_START; }
+void _Init_thread_abort(int* p)  { *p = 0; }
 
 } /* extern "C" */
 
