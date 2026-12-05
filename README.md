@@ -274,7 +274,7 @@ Use with CMake to download and extract at configure time (requires CMake 3.19+):
 include(FetchContent)
 FetchContent_Declare(vc9_toolset
     GIT_REPOSITORY https://github.com/JohnsterID/vc9-toolset.git
-    GIT_TAG        v1.1.0   # or a full commit SHA
+    GIT_TAG        v1.1.1   # or a full commit SHA
 )
 FetchContent_MakeAvailable(vc9_toolset)
 
