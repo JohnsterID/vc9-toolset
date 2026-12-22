@@ -50,6 +50,7 @@ runs do not download the 1.48 GB ISO again.
 | `vc-dir` | `<root>\VC` | `<root>/VC` |
 | `sdk-dir` | `C:\Program Files (x86)\Microsoft SDKs\Windows\v7.0` | `<root>/WinSDK` |
 | `cmake-module` | path to `vc9-toolset.cmake` | same |
+| `compat-include-dir` | path to `compat\include` ([`stdint.h` for `cl.exe`](#cannot-open-include-file-stdinth)) | same |
 | `msbuild` | full path of the newest `MSBuild.exe` (vswhere); no `vcvars32.bat` needed for `PlatformToolset=v90` | empty |
 | `cache-hit` | `true` when the setup files came from the cache | same |
 
@@ -225,6 +226,16 @@ VC9 not installed correctly. Check that `cl.exe` exists:
 dir "C:\Program Files (x86)\Microsoft Visual Studio 9.0\VC\bin\cl.exe"
 ```
 
+### "Cannot open include file: 'stdint.h'"
+Visual C++ has this header only since 2010. For code that needs it, add `compat\include` of this repository to the
+include path of the project (nothing here does that by itself):
+```cmd
+cl /I vc9-toolset\compat\include ...
+```
+In a `.vcxproj` it goes into `AdditionalIncludeDirectories`; the action has the path as the output `compat-include-dir`,
+the CMake module as `VC9_COMPAT_INCLUDE_DIR`. It has all types, limits and constants of C99, for C and C++, x86 and x64.
+clang brings its own `stdint.h` and does not need it.
+
 ### cl.exe crashes with STATUS_DLL_NOT_FOUND (0xC0000135)
 `cl.exe` depends on `mspdb80.dll`, `mspdbcore.dll`, `msobj80.dll`, and `mspdbsrv.exe`, which the SDK MSI installs to `Common7\IDE` instead of `VC\bin`. The install script automatically copies these to `VC\bin` (Step 2). If you installed VC9 manually, copy them yourself:
 ```cmd
@@ -287,6 +298,7 @@ vc9_setup("${CMAKE_BINARY_DIR}/vc9sp1")
 # Cross-compilation helpers:
 #   VC9_COMPAT_HEADER       — compat/vc9_compat.h  (SAL/driver annotation stubs)
 #   VC9_RUNTIME_STUBS_SRC   — compat/vc9_runtime_stubs.cpp (link-time stubs)
+#   VC9_COMPAT_INCLUDE_DIR  - compat/include (stdint.h for cl.exe)
 #   VC9_CLANG_COMPILE_FLAGS — ready-made flag list for clang cross-compilation
 #   VC9_CLANG_LINK_LIBS     — CRT + kernel32 link libs for selected VC9_CRT
 ```
@@ -467,6 +479,9 @@ headers with clang on Linux:
 |------|-------------|---------------|
 | `vc9_compat.h` | Always (compile-time) | SAL annotation paths, `__drv_*` driver macros, CRT runtime macros (`_DLL`, `_MT`; see [CRT configuration](#crt-configuration)), `_CRT_SECURE_NO_WARNINGS` |
 | `vc9_runtime_stubs.cpp` | C++ linking only | `__std_terminate`, sized `operator delete` and `operator delete[]` (clang 19+, C++14+; see [sized deallocation](#c-standard-support)), magic-static init (`_Init_thread_*`) |
+
+`compat/include/stdint.h` is for `cl.exe`, not for clang: see
+["Cannot open include file: 'stdint.h'"](#cannot-open-include-file-stdinth).
 
 Use `vc9_compat.h` via `-include compat/vc9_compat.h` (one flag) instead of 30+
 individual `-D` flags on the command line.

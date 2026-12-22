@@ -46,6 +46,7 @@ jobs:
           test -f MSBuild/v90/Microsoft.Cpp.Win32.v90.props
           test -f MSBuild/v90/Microsoft.Cpp.Win32.v90.targets
           test -f test/cpp_std_probe.cpp
+          test -f compat/include/stdint.h
           test -x extract-vc9.sh
           test -x fetch-vc9.sh
           test -x test/probe-cpp-std.sh
@@ -105,6 +106,9 @@ jobs:
           endif()
           if(NOT EXISTS "\${VC9_RUNTIME_STUBS_SRC}")
             message(FATAL_ERROR "VC9_RUNTIME_STUBS_SRC not found: \${VC9_RUNTIME_STUBS_SRC}")
+          endif()
+          if(NOT EXISTS "\${VC9_COMPAT_INCLUDE_DIR}/stdint.h")
+            message(FATAL_ERROR "stdint.h not found in VC9_COMPAT_INCLUDE_DIR: \${VC9_COMPAT_INCLUDE_DIR}")
           endif()
           list(LENGTH VC9_CLANG_COMPILE_FLAGS _nflags)
           if(_nflags LESS 5)
@@ -810,6 +814,24 @@ jobs:
           if errorlevel 1 exit /b 1
           echo --- smoke.cpp PASSED ---
 
+      - name: 'v90 cl.exe: compile + run stdint_test.c (compat/include, C and C++, x86 and x64)'
+        shell: cmd
+        run: |
+          setlocal enabledelayedexpansion
+          set "VCDir=%ProgramFiles(x86)%\Microsoft Visual Studio 9.0\VC"
+          set "SDKDir=%ProgramFiles(x86)%\Microsoft SDKs\Windows\v7.0\"
+          set "INCLUDE=%VCDir%\include;%SDKDir%Include"
+          set "PATH=%VCDir%\bin;%PATH%"
+          for %%a in (x86 x64) do for %%l in (TC TP) do for %%h in (HEADERS_LAST HEADERS_FIRST) do (
+            if %%a==x86 (set "CL_EXE=%VCDir%\bin\cl.exe" & set "LIB=%VCDir%\lib;%SDKDir%Lib")
+            if %%a==x64 (set "CL_EXE=%VCDir%\bin\x86_amd64\cl.exe" & set "LIB=%VCDir%\lib\amd64;%SDKDir%Lib\x64")
+            echo --- %%a /%%l %%h ---
+            "!CL_EXE!" /nologo /W3 /WX /%%l /D%%h /Icompat\include test\stdint_test.c /Festdint_test.exe
+            if errorlevel 1 exit /b 1
+            stdint_test.exe
+            if errorlevel 1 exit /b 1
+          )
+
       - name: 'Verify PE: dumpbin /dependents + /headers'
         shell: cmd
         run: |
@@ -1135,6 +1157,22 @@ jobs:
           if errorlevel 1 exit /b 1
           echo --- clang-cl smoke.cpp PASSED ---
 
+      - name: 'clang-cl: stdint_test.c with compat/include before and after the headers of clang'
+        shell: cmd
+        run: |
+          set "VCDir=%ProgramFiles(x86)%\Microsoft Visual Studio 9.0\VC"
+          set "SDKDir=%ProgramFiles(x86)%\Microsoft SDKs\Windows\v7.0\"
+          set "LIB=%VCDir%\lib;%SDKDir%Lib"
+          for %%i in (/I -imsvc) do (
+            echo --- %%i compat\include ---
+            clang-cl /nologo -m32 -fms-compatibility-version=15.00 %%i compat\include -imsvc "%VCDir%\include" -imsvc "%SDKDir%Include" -D_MSC_VER=1500 /FI "compat\vc9_compat.h" /c test\stdint_test.c /Fo:stdint_test.obj
+            if errorlevel 1 exit /b 1
+            lld-link /OUT:stdint_test.exe /MACHINE:x86 /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup stdint_test.obj msvcrt.lib kernel32.lib
+            if errorlevel 1 exit /b 1
+            stdint_test.exe
+            if errorlevel 1 exit /b 1
+          )
+
       - name: 'Verify PE: dumpbin /dependents + /headers (clang-cl)'
         shell: cmd
         run: |
@@ -1390,7 +1428,8 @@ jobs:
         run: |
           Write-Host "root=${{ steps.vc9.outputs.root }} vc-dir=${{ steps.vc9.outputs.vc-dir }} sdk-dir=${{ steps.vc9.outputs.sdk-dir }} cache-hit=${{ steps.vc9.outputs.cache-hit }}"
           foreach ($f in @("${{ steps.vc9.outputs.vc-dir }}\bin\cl.exe", "${{ steps.vc9.outputs.vc-dir }}\lib\msvcrtd.lib",
-                           "${{ steps.vc9.outputs.sdk-dir }}\Include\windows.h", "${{ steps.vc9.outputs.cmake-module }}")) {
+                           "${{ steps.vc9.outputs.sdk-dir }}\Include\windows.h", "${{ steps.vc9.outputs.cmake-module }}",
+                           "${{ steps.vc9.outputs.compat-include-dir }}\stdint.h")) {
             if (-not (Test-Path $f)) { throw "missing: $f" }
             Write-Host "OK: $f"
           }
@@ -1458,7 +1497,8 @@ jobs:
         run: |
           echo "root=${{ steps.vc9.outputs.root }} cache-hit=${{ steps.vc9.outputs.cache-hit }}"
           for f in "${{ steps.vc9.outputs.vc-dir }}/bin/cl.exe" "${{ steps.vc9.outputs.vc-dir }}/lib/msvcrt.lib" \
-                   "${{ steps.vc9.outputs.sdk-dir }}/Include/windows.h" "${{ steps.vc9.outputs.cmake-module }}"; do
+                   "${{ steps.vc9.outputs.sdk-dir }}/Include/windows.h" "${{ steps.vc9.outputs.cmake-module }}" \
+                   "${{ steps.vc9.outputs.compat-include-dir }}/stdint.h"; do
             test -e "$f" || { echo "missing: $f"; exit 1; }
             echo "OK: $f"
           done

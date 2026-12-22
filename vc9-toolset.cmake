@@ -57,6 +57,7 @@
 #
 #   VC9_COMPAT_HEADER      — path to compat/vc9_compat.h   (compile-time stubs)
 #   VC9_RUNTIME_STUBS_SRC  — path to compat/vc9_runtime_stubs.cpp (link-time stubs)
+#   VC9_COMPAT_INCLUDE_DIR - path to compat/include (stdint.h for cl.exe; not in the flags below)
 #   VC9_CLANG_COMPILE_FLAGS — list of flags for clang cross-compilation
 #   VC9_CLANG_LINK_LIBS     — CRT + kernel32 link libs for the selected config
 #   VC9_TARGET_TRIPLE       — clang target triple (i686- or x86_64-pc-windows-msvc)
@@ -117,6 +118,7 @@ function(vc9_setup DEST_DIR)
     # Export compat file paths
     set(VC9_COMPAT_HEADER "${_vc9_script_dir}/compat/vc9_compat.h" PARENT_SCOPE)
     set(VC9_RUNTIME_STUBS_SRC "${_vc9_script_dir}/compat/vc9_runtime_stubs.cpp" PARENT_SCOPE)
+    set(VC9_COMPAT_INCLUDE_DIR "${_vc9_script_dir}/compat/include" PARENT_SCOPE)
 
     # CRT configuration — VC9_CRT selects /MD, /MDd, /MT, or /MTd
     if(NOT DEFINED VC9_CRT)

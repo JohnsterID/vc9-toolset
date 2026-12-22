@@ -29,6 +29,9 @@ outputs:
   cmake-module:
     description: 'Path to vc9-toolset.cmake (vc9_setup, vc9_target_setup)'
     value: ${{ steps.windows.outputs.cmake-module || steps.unix.outputs.cmake-module }}
+  compat-include-dir:
+    description: 'Folder with a stdint.h for cl.exe, which VC9 does not have; add it to the include path where it is needed'
+    value: ${{ steps.windows.outputs.compat-include-dir || steps.unix.outputs.compat-include-dir }}
   msbuild:
     description: 'Windows only: full path of the newest MSBuild.exe (vswhere); builds PlatformToolset=v90 without vcvars32.bat'
     value: ${{ steps.windows.outputs.msbuild }}
@@ -87,7 +90,8 @@ runs:
         $msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
         if (-not $msbuild) { throw "MSBuild.exe not found with vswhere" }
         "root=$root", "vc-dir=$root\VC", "sdk-dir=${env:ProgramFiles(x86)}\Microsoft SDKs\Windows\v7.0",
-            "cmake-module=$env:GITHUB_ACTION_PATH\vc9-toolset.cmake", "msbuild=$msbuild" | Add-Content $env:GITHUB_OUTPUT
+            "cmake-module=$env:GITHUB_ACTION_PATH\vc9-toolset.cmake",
+            "compat-include-dir=$env:GITHUB_ACTION_PATH\compat\include", "msbuild=$msbuild" | Add-Content $env:GITHUB_OUTPUT
         "VC9_ROOT=$root" | Add-Content $env:GITHUB_ENV
 
     - name: Extract VC9 SP1 (Linux/macOS)
@@ -112,6 +116,6 @@ runs:
         root="${DEST:-$RUNNER_TEMP/vc9sp1}"
         bash "$GITHUB_ACTION_PATH/extract-vc9.sh" "${args[@]}" "$root"
         test -f "$root/VC/bin/cl.exe" || { echo "::error::cl.exe not found in $root/VC/bin"; exit 1; }
-        printf 'root=%s\nvc-dir=%s\nsdk-dir=%s\ncmake-module=%s\n' "$root" "$root/VC" "$root/WinSDK" \
-          "$GITHUB_ACTION_PATH/vc9-toolset.cmake" >> "$GITHUB_OUTPUT"
+        printf 'root=%s\nvc-dir=%s\nsdk-dir=%s\ncmake-module=%s\ncompat-include-dir=%s\n' "$root" "$root/VC" "$root/WinSDK" \
+          "$GITHUB_ACTION_PATH/vc9-toolset.cmake" "$GITHUB_ACTION_PATH/compat/include" >> "$GITHUB_OUTPUT"
         echo "VC9_ROOT=$root" >> "$GITHUB_ENV"
